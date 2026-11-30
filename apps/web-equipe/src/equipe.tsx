@@ -1,14 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
-import { canManage, rolesManagedBy, ROLE_LABELS, type ClinicRole } from '@tagtech/domain';
+import {
+  canManage,
+  hasPermission,
+  PERMISSIONS,
+  permissionsFor,
+  rolesManagedBy,
+  ROLE_LABELS,
+  type ClinicRole,
+} from '@tagtech/domain';
 import { api, type Invite, type TeamMember } from './api';
 import { mensagem, usePainel } from './contexto';
-import { Avatar, Botao, Cabecalho, Campo, Entrada, Icone, Seletor } from './ui';
+import { Avatar, Botao, Cabecalho, Campo, Entrada, Icone, Interruptor, Seletor } from './ui';
 
 const O_QUE_FAZ: Record<ClinicRole, string> = {
   owner: 'Tudo, inclusive equipe e cadastro da clínica.',
   manager: 'Tudo, menos mexer em outros gerentes e no dono.',
-  reception: 'Agenda, pacientes e lista de espera.',
-  professional: 'A própria agenda, pacientes e atendimentos.',
+  reception: 'Agenda, pacientes, lista de espera e, se você deixar, financeiro e estoque.',
+  professional: 'Agenda, pacientes e atendimentos. Dá para limitar à agenda dele.',
 };
 
 export function EquipeTela() {
@@ -195,6 +203,29 @@ export function EquipeTela() {
                   {ROLE_LABELS[m.role]}
                 </span>
               )}
+              {!m.isYou && canManage(vinculo.role, m.role) && permissionsFor(m.role).length ? (
+                <div className="grid basis-full gap-4 rounded-xl bg-papel px-4 py-3.5 ring-1 ring-linha sm:ml-12 sm:grid-cols-2">
+                  {permissionsFor(m.role).map((k) => (
+                    <Interruptor
+                      key={k}
+                      rotulo={PERMISSIONS[k].label}
+                      descricao={PERMISSIONS[k].hint}
+                      ligado={hasPermission(m.role, m.permissions, k)}
+                      aoMudar={async (v) => {
+                        try {
+                          await api.setPermissions(m.membershipId, { [k]: v });
+                          avisar(
+                            `${m.name.split(' ')[0]}: ${PERMISSIONS[k].label.toLowerCase()} ${v ? 'ligado' : 'desligado'}`,
+                          );
+                        } catch (err) {
+                          avisar(mensagem(err), 'erro');
+                        }
+                        void carregar();
+                      }}
+                    />
+                  ))}
+                </div>
+              ) : null}
             </li>
           ))}
         </ul>

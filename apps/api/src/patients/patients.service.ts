@@ -1,11 +1,13 @@
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { pgError, schema, type TenantTx } from '@tagtech/db';
-import { asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { localClock } from '@tagtech/domain';
 import type { TenantContext } from '../auth/auth.guard';
 import { clinicTimezone } from '../finance/finance.service';
 import { inClinic } from '../common/clinic-scope';
 import { DbService } from '../db/db.module';
+
+import { agendaPropria } from '../common/agenda-propria';
 
 const { patients, patientAccessLog, appointments, services, professionals } = schema;
 
@@ -125,6 +127,7 @@ export class PatientsService {
   /** Busca por nome, telefone ou CPF. Sem termo, os cadastrados mais recentes. */
   search(ctx: TenantContext, q: string, limit: number) {
     return inClinic(this.dbService.db, ctx, async (tx) => {
+      const meu = await agendaPropria(tx, ctx);
       const term = q.trim();
       const digits = term.replace(/\D/g, '');
       const where = term
@@ -137,7 +140,15 @@ export class PatientsService {
       const rows = await tx
         .select()
         .from(patients)
-        .where(where)
+        .where(
+          and(
+            where,
+            // Profissional que vê só a própria agenda: só os pacientes dele.
+            meu
+              ? sql`exists (select 1 from appointments a where a.patient_id = ${patients.id} and a.professional_id = ${meu})`
+              : undefined,
+          ),
+        )
         .orderBy(term ? asc(patients.name) : desc(patients.createdAt))
         .limit(limit);
       return rows.map(patientSummary);
@@ -200,6 +211,10 @@ export class PatientsService {
             digits.length >= 4 ? sql` or t.phone like ${`%${digits}%`}` : sql``
           }${digits.length === 11 ? sql` or t.cpf = ${digits}` : sql``})`
         : sql`true`;
+      const meu = await agendaPropria(tx, ctx);
+      const dele = meu
+        ? sql` and t.id in (select patient_id from appointments where professional_id = ${meu})`
+        : sql``;
       const filtro = {
         all: sql`true`,
         recall: sql`situation = 'recall'`,
@@ -219,7 +234,7 @@ export class PatientsService {
         spent: number;
         last_service: string | null;
         situation: 'here' | 'scheduled' | 'new' | 'recall' | 'ok';
-      }>(sql`select * from (${base}) t where ${busca} and ${filtro}
+      }>(sql`select * from (${base}) t where ${busca} and ${filtro}${dele}
         order by ${o.filter === 'recall' ? sql`last_at asc` : sql`last_at desc nulls last, name asc`}
         limit ${o.limit} offset ${o.offset}`);
       const [n] = await tx.execute<{
@@ -235,7 +250,7 @@ export class PatientsService {
           count(*) filter (where extract(month from birth_date) = ${mes})::int as aniversarios
         from (${base}) t`);
       const [filtrados] = await tx.execute<{ c: number }>(
-        sql`select count(*)::int as c from (${base}) t where ${busca} and ${filtro}`,
+        sql`select count(*)::int as c from (${base}) t where ${busca} and ${filtro}${dele}`,
       );
       const caixa = ctx.membership.role !== 'professional';
       const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
@@ -286,6 +301,15 @@ export class PatientsService {
     return inClinic(this.dbService.db, ctx, async (tx) => {
       const [row] = await tx.select().from(patients).where(eq(patients.id, id));
       if (!row) throw new NotFoundException('Paciente não encontrado');
+      const meu = await agendaPropria(tx, ctx);
+      if (meu) {
+        const [atende] = await tx
+          .select({ id: appointments.id })
+          .from(appointments)
+          .where(and(eq(appointments.patientId, id), eq(appointments.professionalId, meu)))
+          .limit(1);
+        if (!atende) throw new NotFoundException('Paciente não encontrado');
+      }
       await this.log(tx, ctx, id, 'view');
       const history = await tx
         .select({

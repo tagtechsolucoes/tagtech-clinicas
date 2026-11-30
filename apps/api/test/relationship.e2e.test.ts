@@ -169,7 +169,9 @@ describe('vaga da lista de espera', () => {
     }>;
     expect(espera.find((w) => w.patient.id === carla)?.status).toBe('waiting');
     expect(espera.find((w) => w.patient.id === davi)).toBeUndefined();
-    const r = (await call('GET', `/results?month=${hoje.slice(0, 7)}`)).json();
+    // O resultado conta no mês da consulta (daqui a 3 dias), que no fim do mês já é o próximo.
+    const mes = addDays(hoje, 3).slice(0, 7);
+    const r = (await call('GET', `/results?month=${mes}`)).json();
     expect(r.parts.waitlist).toMatchObject({ count: 1, valueCents: 18000 });
   });
 

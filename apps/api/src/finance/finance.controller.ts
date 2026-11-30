@@ -13,7 +13,13 @@ import {
 } from '@nestjs/common';
 import { isTooth, isYMD, PAY_METHODS } from '@tagtech/domain';
 import { z } from 'zod';
-import { CurrentTenant, Roles, TenantGuard, type TenantContext } from '../auth/auth.guard';
+import {
+  CurrentTenant,
+  exigirPermissao,
+  Roles,
+  TenantGuard,
+  type TenantContext,
+} from '../auth/auth.guard';
 import { validate } from '../common/validate';
 import { FinanceService } from './finance.service';
 import { PlansService } from './plans.service';
@@ -170,7 +176,10 @@ export class FinanceController {
   @Get('finance/charges')
   @Roles('owner', 'manager', 'reception')
   charges(@CurrentTenant() ctx: TenantContext, @Query() query: unknown) {
-    return this.finance.listCharges(ctx, validate(listQuery, query));
+    const q = validate(listQuery, query);
+    // A lista geral é do financeiro; a de um paciente serve ao atendimento.
+    if (!q.patientId) exigirPermissao(ctx.membership, 'finance');
+    return this.finance.listCharges(ctx, q);
   }
 
   @Post('finance/charges')
@@ -217,6 +226,7 @@ export class FinanceController {
   @Get('finance/cashbox')
   @Roles('owner', 'manager', 'reception')
   cashbox(@CurrentTenant() ctx: TenantContext, @Query('day') day: string) {
+    exigirPermissao(ctx.membership, 'finance');
     return this.finance.cashbox(ctx, validate(ymd, day));
   }
 

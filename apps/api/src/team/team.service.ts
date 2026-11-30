@@ -16,7 +16,14 @@ import {
   schema,
   type SessionUser,
 } from '@tagtech/db';
-import { canManage, ROLE_LABELS, type InvitableRole } from '@tagtech/domain';
+import {
+  canManage,
+  PERMISSIONS,
+  permissionsFor,
+  ROLE_LABELS,
+  type InvitableRole,
+  type Permissions,
+} from '@tagtech/domain';
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import type { TenantContext } from '../auth/auth.guard';
 import { AuthService } from '../auth/auth.service';
@@ -161,6 +168,37 @@ export class TeamService {
         summary: `${nome}: ${ROLE_LABELS[alvo.role].toLowerCase()} para ${ROLE_LABELS[role].toLowerCase()}`,
         details: { membershipId, from: alvo.role, to: role },
       });
+    });
+  }
+
+  /** Grava as permissões que valem para o papel da pessoa; as outras são ignoradas. */
+  setPermissions(ctx: TenantContext, membershipId: string, input: Permissions) {
+    return inClinic(this.dbService.db, ctx, async (tx) => {
+      const alvo = await this.target(tx, ctx, membershipId);
+      const valem = permissionsFor(alvo.role);
+      const permissions = Object.fromEntries(
+        valem.filter((k) => input[k] !== undefined).map((k) => [k, input[k]!]),
+      );
+      const novas = { ...(alvo.permissions ?? {}), ...permissions };
+      await tx
+        .update(memberships)
+        .set({ permissions: novas })
+        .where(eq(memberships.id, membershipId));
+      const nome = (await listTeam(tx)).find((m) => m.membershipId === membershipId)?.name ?? '';
+      const mudou = Object.entries(permissions)
+        .map(
+          ([k, v]) =>
+            `${PERMISSIONS[k as keyof typeof PERMISSIONS].label.toLowerCase()}: ${v ? 'sim' : 'não'}`,
+        )
+        .join(', ');
+      if (mudou) {
+        await recordAudit(tx, ctx, {
+          unitId: null,
+          action: 'team.permissions_changed',
+          summary: `${nome}: ${mudou}`,
+          details: { membershipId, permissions: novas },
+        });
+      }
     });
   }
 

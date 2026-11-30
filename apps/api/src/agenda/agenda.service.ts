@@ -29,6 +29,8 @@ import { RelationshipService } from '../relationship/relationship.service';
 import { packageRoom, refreshPackage } from '../packages/packages.service';
 import { randomUUID } from 'node:crypto';
 
+import { agendaPropria } from '../common/agenda-propria';
+
 const {
   appointments,
   appointmentEvents,
@@ -150,12 +152,14 @@ export class AgendaService {
   /** Consultas e bloqueios entre duas datas, para a grade da agenda. */
   agenda(ctx: TenantContext, from: Date, to: Date, unitId?: string) {
     return this.run(ctx, async (tx) => {
+      const meu = await agendaPropria(tx, ctx);
       const list = await loadAppointments(
         tx,
         and(
           lt(appointments.startsAt, to),
           gt(appointments.endsAt, from),
           unitId ? eq(appointments.unitId, unitId) : undefined,
+          meu ? eq(appointments.professionalId, meu) : undefined,
         ),
       );
       const blocks = await tx

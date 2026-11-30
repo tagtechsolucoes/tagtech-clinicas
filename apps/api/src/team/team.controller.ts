@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Res,
   UseGuards,
 } from '@nestjs/common';
@@ -25,6 +26,15 @@ import {
 } from '../auth/auth.guard';
 import { sessionCookie } from '../auth/session-token';
 import { validate } from '../common/validate';
+import { PERMISSIONS, type PermissionKey } from '@tagtech/domain';
+
+const permissionsSchema = z
+  .object(
+    Object.fromEntries(
+      (Object.keys(PERMISSIONS) as PermissionKey[]).map((k) => [k, z.boolean().optional()]),
+    ) as Record<PermissionKey, z.ZodOptional<z.ZodBoolean>>,
+  )
+  .strict();
 import { TeamService } from './team.service';
 
 const uuid = z.string().uuid('Identificador inválido');
@@ -86,6 +96,22 @@ export class TeamController {
       ctx,
       validate(uuid, membershipId),
       validate(roleSchema, body).role,
+    );
+  }
+
+  /** Permissões por colaborador (ex.: recepção sem financeiro, profissional só com a agenda dele). */
+  @Put('members/:membershipId/permissions')
+  @HttpCode(204)
+  @Roles('owner', 'manager')
+  async setPermissions(
+    @CurrentTenant() ctx: TenantContext,
+    @Param('membershipId') membershipId: string,
+    @Body() body: unknown,
+  ) {
+    await this.service.setPermissions(
+      ctx,
+      validate(uuid, membershipId),
+      validate(permissionsSchema, body),
     );
   }
 

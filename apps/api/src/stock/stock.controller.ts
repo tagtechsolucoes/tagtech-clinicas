@@ -14,7 +14,13 @@ import {
 } from '@nestjs/common';
 import { isYMD, PAY_METHODS } from '@tagtech/domain';
 import { z } from 'zod';
-import { CurrentTenant, Roles, TenantGuard, type TenantContext } from '../auth/auth.guard';
+import {
+  CurrentTenant,
+  Permissao,
+  Roles,
+  TenantGuard,
+  type TenantContext,
+} from '../auth/auth.guard';
 import { validate } from '../common/validate';
 import { ResultsService } from '../results/results.service';
 import { StockService } from './stock.service';
@@ -133,18 +139,21 @@ export class StockController {
 
   @Get('suppliers')
   @Roles('owner', 'manager', 'reception')
+  @Permissao('stock')
   suppliers(@CurrentTenant() ctx: TenantContext) {
     return this.stock.listSuppliers(ctx);
   }
 
   @Post('suppliers')
   @Roles('owner', 'manager', 'reception')
+  @Permissao('stock')
   createSupplier(@CurrentTenant() ctx: TenantContext, @Body() body: unknown) {
     return this.stock.createSupplier(ctx, validate(supplierSchema, body));
   }
 
   @Patch('suppliers/:id')
   @Roles('owner', 'manager', 'reception')
+  @Permissao('stock')
   updateSupplier(
     @CurrentTenant() ctx: TenantContext,
     @Param('id') id: string,
@@ -159,24 +168,28 @@ export class StockController {
 
   @Get('stock')
   @Roles('owner', 'manager', 'reception', 'professional')
+  @Permissao('stock')
   overview(@CurrentTenant() ctx: TenantContext) {
     return this.stock.overview(ctx);
   }
 
   @Post('stock/items')
   @Roles('owner', 'manager', 'reception')
+  @Permissao('stock')
   createItem(@CurrentTenant() ctx: TenantContext, @Body() body: unknown) {
     return this.stock.createItem(ctx, validate(itemCreate, body));
   }
 
   @Patch('stock/items/:id')
   @Roles('owner', 'manager', 'reception')
+  @Permissao('stock')
   updateItem(@CurrentTenant() ctx: TenantContext, @Param('id') id: string, @Body() body: unknown) {
     return this.stock.updateItem(ctx, validate(uuid, id), validate(itemPatch, body));
   }
 
   @Get('stock/items/:id/moves')
   @Roles('owner', 'manager', 'reception', 'professional')
+  @Permissao('stock')
   moves(@CurrentTenant() ctx: TenantContext, @Param('id') id: string) {
     return this.stock.moves(ctx, validate(uuid, id));
   }
@@ -191,6 +204,7 @@ export class StockController {
   @Post('stock/items/:id/count')
   @HttpCode(200)
   @Roles('owner', 'manager', 'reception')
+  @Permissao('stock')
   count(@CurrentTenant() ctx: TenantContext, @Param('id') id: string, @Body() body: unknown) {
     const { counted } = validate(
       z.object({ counted: z.number().min(0).max(1_000_000).multipleOf(0.001) }).strict(),
@@ -201,24 +215,28 @@ export class StockController {
 
   @Post('stock/purchases')
   @Roles('owner', 'manager', 'reception')
+  @Permissao('stock')
   purchase(@CurrentTenant() ctx: TenantContext, @Body() body: unknown) {
     return this.stock.purchase(ctx, validate(purchaseSchema, body));
   }
 
   @Get('stock/shopping')
   @Roles('owner', 'manager', 'reception')
+  @Permissao('stock')
   shopping(@CurrentTenant() ctx: TenantContext) {
     return this.stock.shopping(ctx);
   }
 
   @Get('stock/orders')
   @Roles('owner', 'manager', 'reception')
+  @Permissao('stock')
   orders(@CurrentTenant() ctx: TenantContext) {
     return this.stock.listOrders(ctx);
   }
 
   @Post('stock/orders')
   @Roles('owner', 'manager', 'reception')
+  @Permissao('stock')
   createOrder(@CurrentTenant() ctx: TenantContext, @Body() body: unknown) {
     return this.stock.createOrder(ctx, validate(orderSchema, body));
   }
@@ -226,6 +244,7 @@ export class StockController {
   @Delete('stock/orders/:id')
   @HttpCode(204)
   @Roles('owner', 'manager', 'reception')
+  @Permissao('stock')
   async cancelOrder(@CurrentTenant() ctx: TenantContext, @Param('id') id: string) {
     await this.stock.cancelOrder(ctx, validate(uuid, id));
   }

@@ -7,7 +7,7 @@ import {
   type RecordKind,
   type SiteContent,
 } from '@tagtech/domain';
-import { and, asc, eq, gt, inArray, lt } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import type { TenantContext } from '../auth/auth.guard';
 import { recordAudit } from '../audit/audit';
 import { inClinic } from '../common/clinic-scope';
@@ -153,6 +153,45 @@ export class ClinicService {
 
   private run<T>(ctx: TenantContext, fn: (tx: TenantTx) => Promise<T>) {
     return inClinic(this.dbService.db, ctx, fn);
+  }
+
+  // ------------------------------------------------------------ primeiros passos
+
+  /**
+   * O que falta para a clínica nova começar a encher a agenda. Cada passo é conferido nos
+   * dados, então se marca sozinho quando é feito.
+   */
+  onboarding(ctx: TenantContext) {
+    return this.run(ctx, async (tx) => {
+      const [r] = await tx.execute<{
+        logo: boolean;
+        horarios: boolean;
+        servicos: number;
+        pacientes: number;
+        whatsapp: boolean;
+        site: number;
+      }>(sql`
+        select
+          exists (select 1 from tenants where logo_url is not null) as logo,
+          exists (select 1 from professionals p join working_hours h on h.professional_id = p.id
+            where p.active) as horarios,
+          (select count(*)::int from services where active) as servicos,
+          (select count(*)::int from patients) as pacientes,
+          exists (select 1 from clinic_whatsapp where enabled
+            and (provider = 'meta' or connection = 'open')) as whatsapp,
+          (select count(*)::int from appointments where source = 'online') as site`);
+      const d = r!;
+      return {
+        steps: [
+          { id: 'clinica', done: d.logo },
+          { id: 'horarios', done: d.horarios },
+          { id: 'servicos', done: d.servicos >= 3 },
+          { id: 'pacientes', done: d.pacientes >= 10 },
+          { id: 'whatsapp', done: d.whatsapp },
+          { id: 'site', done: d.site > 0 },
+        ],
+      };
+    });
   }
 
   // ------------------------------------------------------------ clínica

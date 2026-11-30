@@ -5,6 +5,7 @@ import { pedirNovoAgendamento } from './atalhos';
 import { mensagem, usePainel } from './contexto';
 import { diaLongo, hoje, hora, inicioDoDia } from './formato';
 import { Botao, Icone, STATUS_ESTILO } from './ui';
+import { PrimeirosPassos } from './primeiros-passos';
 
 const mesDe = (dia: string) => dia.slice(0, 7);
 const mesAnterior = (mes: string) => {
@@ -80,6 +81,7 @@ export function InicioTela() {
 
   return (
     <>
+      <PrimeirosPassos />
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-[2rem] leading-none">

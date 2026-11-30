@@ -23,3 +23,52 @@ export function rolesManagedBy(actor: string): InvitableRole[] {
 export function canManage(actor: string, target: string): boolean {
   return (rolesManagedBy(actor) as string[]).includes(target);
 }
+
+/**
+ * Permissões por colaborador, além do papel. Cada uma vale para um papel e tem um padrão
+ * igual ao que o papel sempre permitiu, para nada mudar até o dono ajustar.
+ */
+export const PERMISSIONS = {
+  finance: {
+    role: 'reception',
+    label: 'Vê o financeiro',
+    hint: 'A tela Financeiro: recebimentos e o caixa do dia.',
+    default: true,
+  },
+  stock: {
+    role: 'reception',
+    label: 'Vê o estoque',
+    hint: 'Materiais, compras e validade.',
+    default: true,
+  },
+  ownAgenda: {
+    role: 'professional',
+    label: 'Vê só a própria agenda',
+    hint: 'Agenda, recepção e pacientes só com os atendimentos de quem está ligado a ela em Profissionais.',
+    default: false,
+  },
+} as const satisfies Record<
+  string,
+  { role: InvitableRole; label: string; hint: string; default: boolean }
+>;
+export type PermissionKey = keyof typeof PERMISSIONS;
+export type Permissions = Partial<Record<PermissionKey, boolean | undefined>>;
+
+/** A permissão vale para este papel? Se vale, o que o colaborador tem (ou o padrão). */
+export function hasPermission(
+  role: string,
+  permissions: Permissions | null | undefined,
+  key: PermissionKey,
+): boolean {
+  const p = PERMISSIONS[key];
+  if (role !== p.role) {
+    // Dono e gerente veem tudo; o outro papel segue as regras de sempre.
+    return key === 'ownAgenda' ? false : role !== 'professional';
+  }
+  return permissions?.[key] ?? p.default;
+}
+
+/** As permissões que se ajustam para um papel, na ordem da tela. */
+export function permissionsFor(role: string): PermissionKey[] {
+  return (Object.keys(PERMISSIONS) as PermissionKey[]).filter((k) => PERMISSIONS[k].role === role);
+}
