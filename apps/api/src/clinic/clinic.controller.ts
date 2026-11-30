@@ -222,6 +222,13 @@ export class ClinicController {
     return this.service.get(ctx);
   }
 
+  /** Primeiros passos da clínica nova (no topo do Painel). */
+  @Get('clinic/onboarding')
+  @Roles('owner', 'manager')
+  onboarding(@CurrentTenant() ctx: TenantContext) {
+    return this.service.onboarding(ctx);
+  }
+
   @Patch('clinic')
   @Roles('owner', 'manager')
   update(@CurrentTenant() ctx: TenantContext, @Body() body: unknown) {

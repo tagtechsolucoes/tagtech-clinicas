@@ -12,6 +12,16 @@ rodapé do painel e em `/api/health`.
 
 ## Próxima versão
 
+## 1.2.0 · 2026-11-30
+
+- Permissões por colaborador, em Equipe: recepção com ou sem acesso ao financeiro e ao
+  estoque; profissional que vê só a própria agenda (agenda, recepção, lista e ficha de
+  pacientes só com os atendimentos dele). Quem não ajustar nada continua como antes. A API
+  confere cada acesso, e a mudança fica no histórico.
+- Primeiros passos: no topo do Painel, o que falta para a clínica nova encher a agenda (logo
+  e site, horários dos profissionais, serviços, pacientes, WhatsApp e o primeiro
+  agendamento pelo site). Cada passo se marca sozinho; com tudo pronto, o cartão some.
+
 ## 1.1.2 · 2026-11-27
 
 - Menu lateral no notebook (1366×768): cabe inteiro, até "Plano", sem cortar nem rolar.

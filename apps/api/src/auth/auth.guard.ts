@@ -13,7 +13,14 @@ import {
 import { Reflector } from '@nestjs/core';
 import type { MemberRole, Membership, SessionUser } from '@tagtech/db';
 import type { FastifyRequest } from 'fastify';
-import { PLAN_INFO, planFor, type Feature } from '@tagtech/domain';
+import {
+  hasPermission,
+  PERMISSIONS,
+  PLAN_INFO,
+  planFor,
+  type Feature,
+  type PermissionKey,
+} from '@tagtech/domain';
 import { ALWAYS_KEY, FEATURE_KEY } from '../subscription/feature.decorator';
 import { SubscriptionService } from '../subscription/subscription.service';
 import { AuthService } from './auth.service';
@@ -35,6 +42,21 @@ type AuthedRequest = FastifyRequest & { auth?: AuthContext; tenant?: TenantConte
 const ROLES_KEY = 'tagtech:roles';
 /** Papéis que podem chamar a rota. Usado junto com TenantGuard. */
 export const Roles = (...roles: MemberRole[]) => SetMetadata(ROLES_KEY, roles);
+
+const PERMISSION_KEY = 'tagtech:permission';
+/**
+ * Permissão por colaborador que a rota exige (ver PERMISSIONS). Só pesa para o papel a que a
+ * permissão se aplica (ex.: recepção sem "Vê o estoque"); os outros papéis seguem o @Roles.
+ */
+export const Permissao = (key: PermissionKey) => SetMetadata(PERMISSION_KEY, key);
+
+/** O mesmo, para conferir dentro da rota (quando depende do que foi pedido). */
+export function exigirPermissao(membership: Membership, key: PermissionKey): void {
+  const p = PERMISSIONS[key];
+  if (membership.role === p.role && !hasPermission(membership.role, membership.permissions, key)) {
+    throw new ForbiddenException(`Seu acesso não inclui: ${p.label.replace(/^Vê /, '')}`);
+  }
+}
 
 /** Exige sessão válida (cookie). */
 @Injectable()
@@ -96,6 +118,12 @@ export class TenantGuard extends SessionGuard {
     if (allowed && !allowed.includes(membership!.role)) {
       throw new ForbiddenException('Seu papel não permite esta ação');
     }
+
+    const permissao = this.reflector.getAllAndOverride<PermissionKey | undefined>(PERMISSION_KEY, [
+      context.getHandler(),
+      context.getClass(),
+    ]);
+    if (permissao) exigirPermissao(membership!, permissao);
 
     // Assinatura: bloqueada só lê; recurso fora do plano não abre.
     const alvo = [context.getHandler(), context.getClass()];

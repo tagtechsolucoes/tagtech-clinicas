@@ -11,6 +11,7 @@ Detalhes técnicos no `README.md` e em `deploy/*.md`. Este arquivo é o contexto
 - Financeiro, estoque, convênios com guias e XML TISS (só para quem atende plano), relatórios, resultado.
 - WhatsApp: número da clínica por **QR code (Evolution API, contêiner no compose)** ou API oficial da Meta. Mensagens automáticas (aviso, lembrete, lista de espera, retorno, reativação, avaliação) e **central de Conversas** (resposta pelo painel, paciente do número, próximas consultas, "Marcar consulta" já preenchido). Atualiza por consulta a cada 5 s (sem socket).
 - PWA instalável. Tela "Administração TagTech" para quem está em `PLATFORM_ADMINS`.
+- Permissões por colaborador (`memberships.permissions`, regras em `packages/domain/src/team.ts`): recepção sem financeiro/estoque, profissional só com a própria agenda (ligado em Profissionais). Primeiros passos no topo do Painel (`GET /clinic/onboarding`).
 - Lembrete com confirmação respondendo 1 ou 2 (pelo QR code) e lembrete do dia com o endereço.
 - Backup diário criptografado (banco, fotos, WhatsApp e `.env`) e troca de servidor com `deploy/migrar.sh` (guia em `deploy/MIGRAR.md`).
 
@@ -43,7 +44,7 @@ gcloud compute ssh tagtech-clinicas --zone southamerica-east1-b --command 'cd /o
 
 ## Próximos passos possíveis
 
-Comparação com a Clínica Experts sugeriu: termos com assinatura, permissões por colaborador; IA de atendimento depois. Testar o QR code com número real em produção.
+Comparação com a Clínica Experts sugeriu: termos com assinatura; IA de atendimento depois. Testar o QR code com número real em produção.
 
 ## Como trabalhar com o João (dono do projeto)
 

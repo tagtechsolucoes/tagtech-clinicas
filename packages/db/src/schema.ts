@@ -84,6 +84,7 @@ export const memberships = pgTable('memberships', {
   userId: uuid('user_id').notNull(),
   unitId: uuid('unit_id'),
   role: memberRole('role').notNull(),
+  permissions: jsonb('permissions').$type<Record<string, boolean>>().notNull().default({}),
   createdAt: createdAt(),
 });
 

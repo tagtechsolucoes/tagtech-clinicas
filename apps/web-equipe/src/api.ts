@@ -10,6 +10,7 @@ import type {
   Plan as SubscriptionPlan,
   PlanInfo,
   SubscriptionState,
+  Permissions,
 } from '@tagtech/domain';
 
 export interface Membership {
@@ -17,6 +18,9 @@ export interface Membership {
   tenantName: string;
   role: ClinicRole;
   unitId: string | null;
+  membershipId: string;
+  /** Ajustes por colaborador; vazio = padrão do papel (ver PERMISSIONS). */
+  permissions: Permissions;
 }
 
 export interface Me {
@@ -265,6 +269,7 @@ export interface TeamMember {
   unitId: string | null;
   joinedAt: string;
   isYou: boolean;
+  permissions: Permissions;
 }
 
 export interface Invite {
@@ -1025,6 +1030,8 @@ export const api = {
 
   // clínica
   clinic: () => request<Clinic>('/clinic'),
+  /** Primeiros passos: o que falta para a clínica nova encher a agenda. */
+  onboarding: () => request<{ steps: Array<{ id: string; done: boolean }> }>('/clinic/onboarding'),
   updateClinic: (patch: Record<string, unknown>) => send<Clinic>('PATCH', '/clinic', patch),
   setLogo: (file: File) => imagem<Clinic>('/clinic/logo', file),
   removeLogo: () => send<Clinic>('DELETE', '/clinic/logo'),
@@ -1505,6 +1512,8 @@ export const api = {
   changeRole: (membershipId: string, role: ClinicRole) =>
     send<void>('PATCH', `/team/members/${membershipId}`, { role }),
   removeMember: (membershipId: string) => send<void>('DELETE', `/team/members/${membershipId}`),
+  setPermissions: (membershipId: string, permissions: Permissions) =>
+    send<void>('PUT', `/team/members/${membershipId}/permissions`, permissions),
 };
 
 /** Arquivo de uma foto clínica (só abre com login). */

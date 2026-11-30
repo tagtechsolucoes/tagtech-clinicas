@@ -9,6 +9,8 @@ import { hashToken } from '../common/token';
 import { DbService } from '../db/db.module';
 import { clinicTimezone } from '../finance/finance.service';
 
+import { agendaPropria } from '../common/agenda-propria';
+
 const {
   appointmentEvents,
   appointments,
@@ -44,6 +46,7 @@ export class ReceptionService {
       const hoje = localClock(now, tz).ymd;
       const de = zonedToUtc(hoje, 0, tz);
       const ate = zonedToUtc(addDays(hoje, 1), 0, tz);
+      const meu = await agendaPropria(tx, ctx);
       const rows = await tx
         .select({
           a: appointments,
@@ -62,6 +65,7 @@ export class ReceptionService {
             gte(appointments.startsAt, de),
             lt(appointments.startsAt, ate),
             inArray(appointments.status, ['scheduled', 'confirmed', 'arrived', 'in_progress']),
+            meu ? eq(appointments.professionalId, meu) : undefined,
           ),
         )
         .orderBy(asc(appointments.startsAt));

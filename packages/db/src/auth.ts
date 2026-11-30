@@ -61,6 +61,9 @@ export interface Membership {
   role: MemberRole;
   /** null = todas as unidades da clínica. */
   unitId: string | null;
+  membershipId: string;
+  /** Ajustes por colaborador (ver PERMISSIONS no domínio); vazio = padrão do papel. */
+  permissions: Record<string, boolean>;
 }
 
 export interface SessionUser {
@@ -80,6 +83,8 @@ export async function findSession(db: Db, tokenHash: string): Promise<SessionUse
     tenant_name: string | null;
     role: MemberRole | null;
     unit_id: string | null;
+    membership_id: string | null;
+    permissions: Record<string, boolean> | null;
   }>(sql`select * from auth_session(${tokenHash})`);
   const first = rows[0];
   if (!first) return null;
@@ -88,8 +93,17 @@ export async function findSession(db: Db, tokenHash: string): Promise<SessionUse
     email: first.email,
     name: first.name,
     memberships: rows.flatMap((r) =>
-      r.tenant_id && r.tenant_name && r.role
-        ? [{ tenantId: r.tenant_id, tenantName: r.tenant_name, role: r.role, unitId: r.unit_id }]
+      r.tenant_id && r.tenant_name && r.role && r.membership_id
+        ? [
+            {
+              tenantId: r.tenant_id,
+              tenantName: r.tenant_name,
+              role: r.role,
+              unitId: r.unit_id,
+              membershipId: r.membership_id,
+              permissions: r.permissions ?? {},
+            },
+          ]
         : [],
     ),
   };
@@ -128,6 +142,7 @@ export interface TeamMember {
   role: MemberRole;
   unitId: string | null;
   joinedAt: string;
+  permissions: Record<string, boolean>;
 }
 
 /** Equipe da clínica em contexto (chamar dentro de withTenant). */
@@ -140,6 +155,7 @@ export async function listTeam(tx: Runner): Promise<TeamMember[]> {
     role: MemberRole;
     unit_id: string | null;
     created_at: string | Date;
+    permissions: Record<string, boolean> | null;
   }>(sql`select * from auth_team()`);
   return rows.map((r) => ({
     membershipId: r.membership_id,
@@ -149,6 +165,7 @@ export async function listTeam(tx: Runner): Promise<TeamMember[]> {
     role: r.role,
     unitId: r.unit_id,
     joinedAt: new Date(r.created_at).toISOString(),
+    permissions: r.permissions ?? {},
   }));
 }
 

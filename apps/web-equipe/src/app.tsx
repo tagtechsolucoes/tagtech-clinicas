@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ROLE_LABELS } from '@tagtech/domain';
+import { hasPermission, ROLE_LABELS } from '@tagtech/domain';
 import {
   api,
   ApiError,
@@ -362,6 +362,8 @@ function Casca({
     (s) =>
       (!s.gerencia || gerencia) &&
       (!s.balcao || vinculo.role !== 'professional') &&
+      (s.id !== 'financeiro' || hasPermission(vinculo.role, vinculo.permissions, 'finance')) &&
+      (s.id !== 'estoque' || hasPermission(vinculo.role, vinculo.permissions, 'stock')) &&
       (!s.convenio || painel.clinic.insuranceEnabled) &&
       (!s.equipe || painel.professionals.filter((p) => p.active).length > 1) &&
       (!s.plataforma || painel.admin),

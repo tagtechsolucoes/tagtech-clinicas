@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { addDays, STATUS_LABELS, weekdayOf } from '@tagtech/domain';
+import { addDays, hasPermission, STATUS_LABELS, weekdayOf } from '@tagtech/domain';
 import { api, type Appointment, type Professional, type TimeOff } from '../api';
 import { aoPedirNovoAgendamento, consumirNovoAgendamento } from '../atalhos';
 import { mensagem, usePainel } from '../contexto';
@@ -40,10 +40,16 @@ const guardar = (k: string, v: unknown) => {
 };
 
 export function Agenda() {
-  const { professionals, services, avisar } = usePainel();
+  const { professionals, services, avisar, vinculo } = usePainel();
   const [dia, setDia] = useState(hoje);
   const [visao, setVisao] = useState<Visao>(() => ler('tt:visao', 'dia'));
-  const ativos = useMemo(() => professionals.filter((p) => p.active), [professionals]);
+  // Profissional que vê só a própria agenda: só a coluna dele.
+  const soEu = hasPermission(vinculo.role, vinculo.permissions, 'ownAgenda');
+  const ativos = useMemo(
+    () =>
+      professionals.filter((p) => p.active && (!soEu || p.membershipId === vinculo.membershipId)),
+    [professionals, soEu, vinculo.membershipId],
+  );
   const [proSemana, setProSemana] = useState<string>(() => ler('tt:pro-semana', ''));
   const [dados, setDados] = useState<{ appointments: Appointment[]; timeOff: TimeOff[] } | null>(
     null,
